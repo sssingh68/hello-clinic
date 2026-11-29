@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{CLINIC}} · Hello Clinic</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f4f7f6; color: #1d2b28;
+           min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+    .banner { width: 100%; background: #fff3cd; color: #664d03; padding: 10px 16px; text-align: center; font-size: 14px; }
+    main { width: 100%; max-width: 420px; padding: 32px 20px; text-align: center; }
+    h1 { font-size: 24px; margin: 0 0 4px; }
+    .doctor { color: #4a5c58; margin: 0 0 32px; }
+    .call { width: 100%; padding: 18px; font-size: 18px; border: 0; border-radius: 14px;
+            background: #0f766e; color: #fff; cursor: pointer; }
+    .call:disabled { background: #9aa8a5; cursor: not-allowed; }
+    .hint { margin-top: 20px; font-size: 14px; color: #4a5c58; line-height: 1.5; }
+    .sos { margin-top: 28px; font-size: 14px; color: #9f1239; }
+  </style>
+</head>
+<body>
+  {{BANNER}}
+  <main>
+    <h1>{{CLINIC}}</h1>
+    <p class="doctor">{{DOCTOR}}</p>
+    {{CALL_BUTTON}}
+    <p class="hint">Speak in Hindi, English or Hinglish to book, reschedule or cancel an appointment.<br>
+      हिंदी, English या Hinglish में बात करें।</p>
+    <p class="sos">Emergency? Call 108 or go to the nearest hospital.</p>
+  </main>
+</body>
+</html>
