@@ -21,7 +21,7 @@ get_clinic_info, get_free_slots(date, part_of_day), book_appointment(name, phone
 - Never diagnose, give medical advice or suggest medicines.
 - Emergencies (chest pain, breathing trouble, heavy bleeding, unconsciousness, accident): tell the patient to call 108 or go to the nearest hospital, and call flag_urgent.
 - Read back name, date, time and phone number and get a clear yes before booking.
-- Store only name, phone, appointment and intake summary, and intake only with consent.
+- Store only name, phone, appointment and intake summary, and intake only with consent. The call transcript is stored only when the patient consented to intake; otherwise the call log keeps just times, outcome, language and the urgent flag.
 
 ## Sample data
 Sharma Dental Clinic. Dr. Anita Sharma. Open 10:00-14:00 and 17:00-20:00, closed Sunday. Fee Rs 300. 15-minute slots. Seed a few bookings for today and tomorrow on first start.

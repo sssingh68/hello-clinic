@@ -3,20 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="10">
   <title>Dashboard · {{CLINIC}}</title>
   <style>
     body { margin: 0; font-family: system-ui, sans-serif; background: #f4f7f6; color: #1d2b28; }
-    header { background: #0f766e; color: #fff; padding: 14px 24px; }
+    header { background: #0f766e; color: #fff; padding: 14px 24px; display: flex; flex-wrap: wrap;
+             align-items: center; justify-content: space-between; gap: 12px; }
     header h1 { margin: 0; font-size: 20px; }
+    .counts { display: flex; gap: 10px; }
+    .count { background: rgba(255,255,255,0.15); border-radius: 10px; padding: 6px 12px; font-size: 14px; }
+    .count b { font-size: 18px; margin-right: 4px; font-variant-numeric: tabular-nums; }
+    .count.hot { background: #b91c1c; }
     main { padding: 24px; overflow-x: auto; }
+    h2 { font-size: 16px; margin: 28px 0 10px; }
+    h2:first-child { margin-top: 0; }
     table { width: 100%; border-collapse: collapse; background: #fff; font-size: 14px; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e2e8e6; vertical-align: top; }
     th { background: #e8f0ee; }
+    tr.urgent td { background: #fef2f2; }
+    .badge { background: #b91c1c; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+             border-radius: 6px; padding: 2px 7px; }
+    .note { color: #6b7c78; font-size: 12px; margin-top: 16px; }
   </style>
 </head>
 <body>
-  <header><h1>{{CLINIC}}: upcoming appointments</h1></header>
+  <header>
+    <h1>{{CLINIC}}</h1>
+    <div class="counts" aria-label="Today">
+      <span class="count"><b>{{CALLS_TODAY}}</b>calls today</span>
+      <span class="count"><b>{{BOOKINGS_TODAY}}</b>bookings</span>
+      <span class="count {{URGENT_CLASS}}"><b>{{URGENT_TODAY}}</b>urgent</span>
+    </div>
+  </header>
   <main>
+    <h2>Upcoming appointments</h2>
     <table>
       <thead>
         <tr><th>Slot (IST)</th><th>Patient</th><th>Phone</th><th>Status</th><th>Intake summary</th></tr>
@@ -25,6 +45,17 @@
 {{ROWS}}
       </tbody>
     </table>
+
+    <h2>Recent calls</h2>
+    <table>
+      <thead>
+        <tr><th>Time (IST)</th><th>Language</th><th>Outcome</th><th>Urgent reason</th></tr>
+      </thead>
+      <tbody>
+{{CALL_ROWS}}
+      </tbody>
+    </table>
+    <p class="note">Refreshes every 10 seconds.</p>
   </main>
 </body>
 </html>

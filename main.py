@@ -70,10 +70,37 @@ def dashboard_page():
             "</tr>"
         )
     empty = '<tr><td colspan="5">No upcoming appointments.</td></tr>'
+
+    today = db.now_ist().strftime("%Y-%m-%d")
+    call_rows = []
+    for c in db.recent_calls():
+        started = c["started_at"]
+        when = started[11:16] if started.startswith(today) else started[:16]
+        if c["ended_at"] is None:
+            outcome = "in progress"
+        else:
+            outcome = c["outcome"] or "-"
+        badge = '<span class="badge">URGENT</span> ' if c["urgent"] else ""
+        call_rows.append(
+            f'<tr class="{"urgent" if c["urgent"] else ""}">'
+            f"<td>{html.escape(when)}</td>"
+            f"<td>{html.escape(c['language'] or '-')}</td>"
+            f"<td>{html.escape(outcome)}</td>"
+            f"<td>{badge}{html.escape(c['urgent_reason'] or '')}</td>"
+            "</tr>"
+        )
+    no_calls = '<tr><td colspan="4">No calls yet.</td></tr>'
+
+    counts = db.today_counts()
     return render(
         "dashboard.html",
         CLINIC=html.escape(db.CLINIC["name"]),
         ROWS="\n".join(rows) or empty,
+        CALL_ROWS="\n".join(call_rows) or no_calls,
+        CALLS_TODAY=str(counts["calls"]),
+        BOOKINGS_TODAY=str(counts["bookings"]),
+        URGENT_TODAY=str(counts["urgent"]),
+        URGENT_CLASS="hot" if counts["urgent"] else "",
     )
 
 
