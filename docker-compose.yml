@@ -1,6 +1,9 @@
 services:
   app:
-    build: .
+    build:
+      context: .
+      # Build on the host network: avoids pip SSL/MTU failures with Docker-in-Codespaces.
+      network: host
     ports:
       - "8000:8000"
     environment:
