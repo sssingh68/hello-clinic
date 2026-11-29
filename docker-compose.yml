@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # Read from .env if present; empty otherwise, so the app still starts.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - clinic-data:/data
+    restart: unless-stopped
+
+volumes:
+  clinic-data:
