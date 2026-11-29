@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScreenFix — AI IT Support</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #10b981;
+      --success-glow: rgba(16, 185, 129, 0.3);
+      --warning: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 580px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34d399;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      transition: all 0.2s ease;
+    }
+
+    .status-badge.connecting {
+      background: rgba(245, 158, 11, 0.1);
+      border-color: rgba(245, 158, 11, 0.3);
+      color: #fbbf24;
+    }
+
+    .status-badge.hidden {
+      display: none;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--success);
+      box-shadow: 0 0 0 0 var(--success-glow);
+      animation: pulse 1.5s infinite;
+    }
+
+    .pulse-dot.amber {
+      background-color: var(--warning);
+      box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.3);
+    }
+
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 var(--success-glow);
+      }
+      70% {
+        box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+      }
+    }
+
+    .instructions {
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 14px 16px;
+      border: 1px solid #1e293b;
+    }
+
+    .instructions strong {
+      color: var(--text);
+    }
+
+    .preview-box {
+      width: 100%;
+      height: 220px;
+      background: #0b1120;
+      border: 1px dashed var(--card-border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .preview-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+
+    .preview-placeholder {
+      color: var(--text-muted);
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .transcript-box {
+      background: #0b1120;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+      min-height: 54px;
+      max-height: 90px;
+      overflow-y: auto;
+      font-size: 13px;
+      color: #cbd5e1;
+      display: none;
+    }
+
+    .transcript-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px 20px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-hover);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .error-msg {
+      margin-top: 16px;
+      font-size: 13px;
+      color: #f87171;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <div class="logo-badge">⚡</div>
+        <div>
+          <h1>ScreenFix</h1>
+          <div class="subtitle">AI L1 Support Engineer</div>
+        </div>
+      </div>
+
+      <div id="watchingBadge" class="status-badge hidden">
+        <span class="pulse-dot" id="badgeDot"></span>
+        <span id="badgeText">AI is watching this window</span>
+      </div>
+    </div>
+
+    <div class="instructions" id="instructionsPanel">
+      <strong>How it works:</strong>
+      <ol style="margin-left: 20px; margin-top: 6px;">
+        <li>Click <strong>Start IT Help</strong>.</li>
+        <li>Grant <strong>microphone access</strong> to speak with ScreenFix.</li>
+        <li>Select <strong>Window</strong> and pick the app showing your error.</li>
+      </ol>
+      <div style="margin-top: 10px; font-size: 12.5px; border-top: 1px solid #1e293b; padding-top: 8px; display: flex; flex-direction: column; gap: 4px;">
+        <div>🎧 <em>Use headphones for best audio.</em></div>
+        <div>💡 No error handy? <a href="/static/vpn-error-test.png" target="_blank" rel="noopener noreferrer" style="color: #60a5fa; text-decoration: underline;">Open a sample VPN error</a></div>
+      </div>
+    </div>
+
+    <div class="preview-box" id="previewContainer">
+      <div class="preview-placeholder" id="placeholder">
+        <svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25m18 0A2.25 2.25 0 0018.75 3H5.25A2.25 2.25 0 003 5.25m18 0H3" />
+        </svg>
+        <span>No window shared yet</span>
+      </div>
+      <video id="screenVideo" autoplay playsinline muted></video>
+    </div>
+
+    <div id="transcriptBox" class="transcript-box">
+      <div class="transcript-label">ScreenFix Response</div>
+      <div id="transcriptText">Listening...</div>
+    </div>
+
+    <div class="actions">
+      <button id="startBtn" class="btn btn-primary">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15a3 3 0 01-3-3V4.5a3 3 0 116 0V12a3 3 0 01-3 3z" />
+        </svg>
+        Start IT Help
+      </button>
+
+      <button id="stopBtn" class="btn btn-danger hidden">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+        End Call
+      </button>
+    </div>
+
+    <div id="errorMsg" class="error-msg"></div>
+  </div>
+
+  <script>
+    let micStream = null;
+    let screenStream = null;
+    let ws = null;
+    let screenTimer = null;
+
+    // Web Audio: input recording
+    let audioInContext = null;
+    let micSource = null;
+    let audioProcessor = null;
+
+    // Web Audio: output playback (24kHz from Gemini Live)
+    let audioOutContext = null;
+    let scheduledAudioTime = 0;
+    let activeSources = [];
+
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const watchingBadge = document.getElementById('watchingBadge');
+    const badgeDot = document.getElementById('badgeDot');
+    const badgeText = document.getElementById('badgeText');
+    const screenVideo = document.getElementById('screenVideo');
+    const placeholder = document.getElementById('placeholder');
+    const transcriptBox = document.getElementById('transcriptBox');
+    const transcriptText = document.getElementById('transcriptText');
+    const errorMsg = document.getElementById('errorMsg');
+
+    const offscreenCanvas = document.createElement('canvas');
+    const offscreenCtx = offscreenCanvas.getContext('2d');
+
+    function showError(message) {
+      errorMsg.textContent = message;
+      errorMsg.style.display = 'block';
+    }
+
+    function clearError() {
+      errorMsg.textContent = '';
+      errorMsg.style.display = 'none';
+    }
+
+    function setBadge(state, text) {
+      watchingBadge.classList.remove('hidden', 'connecting');
+      badgeDot.classList.remove('amber');
+
+      if (state === 'connecting') {
+        watchingBadge.classList.add('connecting');
+        badgeDot.classList.add('amber');
+        badgeText.textContent = text || 'Connecting to Gemini Live...';
+      } else {
+        badgeText.textContent = text || 'AI is watching this window';
+      }
+    }
+
+    // Convert Float32 audio to 16-bit PCM Little Endian
+    function floatTo16BitPCM(input) {
+      const output = new Int16Array(input.length);
+      for (let i = 0; i < input.length; i++) {
+        const s = Math.max(-1, Math.min(1, input[i]));
+        output[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return output;
+    }
+
+    // Downsample input audio buffer to 16kHz if hardware sample rate is different
+    function downsampleBuffer(buffer, sampleRate, outRate = 16000) {
+      if (sampleRate === outRate) return buffer;
+      const ratio = sampleRate / outRate;
+      const newLen = Math.round(buffer.length / ratio);
+      const result = new Float32Array(newLen);
+      for (let i = 0; i < newLen; i++) {
+        const idx = Math.round(i * ratio);
+        result[i] = buffer[idx] || 0;
+      }
+      return result;
+    }
+
+    function arrayBufferToBase64(buffer) {
+      let binary = '';
+      const bytes = new Uint8Array(buffer);
+      const len = bytes.byteLength;
+      for (let i = 0; i < len; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return window.btoa(binary);
+    }
+
+    function initAudioPlayback() {
+      audioOutContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      scheduledAudioTime = audioOutContext.currentTime;
+      activeSources = [];
+    }
+
+    function playAudioChunk(base64Audio) {
+      if (!audioOutContext) initAudioPlayback();
+      if (audioOutContext.state === 'suspended') {
+        audioOutContext.resume();
+      }
+
+      const binaryStr = window.atob(base64Audio);
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+
+      const int16 = new Int16Array(bytes.buffer);
+      const numSamples = int16.length;
+      if (numSamples === 0) return;
+
+      const buffer = audioOutContext.createBuffer(1, numSamples, 24000);
+      const channel = buffer.getChannelData(0);
+      for (let i = 0; i < numSamples; i++) {
+        channel[i] = int16[i] / 32768.0;
+      }
+
+      const source = audioOutContext.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioOutContext.destination);
+
+      const currentTime = audioOutContext.currentTime;
+      const startTime = Math.max(currentTime, scheduledAudioTime);
+      source.start(startTime);
+      scheduledAudioTime = startTime + buffer.duration;
+
+      activeSources.push(source);
+      source.onended = () => {
+        const idx = activeSources.indexOf(source);
+        if (idx !== -1) activeSources.splice(idx, 1);
+      };
+    }
+
+    function handleInterrupted() {
+      for (const src of activeSources) {
+        try { src.stop(); } catch (e) {}
+      }
+      activeSources = [];
+      if (audioOutContext) {
+        scheduledAudioTime = audioOutContext.currentTime;
+      }
+    }
+
+    let audioChunkCount = 0;
+    let frameCount = 0;
+
+    function captureAndSendFrame() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      if (!screenVideo.videoWidth || !screenVideo.videoHeight) return;
+
+      const maxWidth = 1024;
+      let width = screenVideo.videoWidth;
+      let height = screenVideo.videoHeight;
+      if (width > maxWidth) {
+        height = Math.round(height * (maxWidth / width));
+        width = maxWidth;
+      }
+
+      offscreenCanvas.width = width;
+      offscreenCanvas.height = height;
+      offscreenCtx.drawImage(screenVideo, 0, 0, width, height);
+
+      const dataUrl = offscreenCanvas.toDataURL('image/jpeg', 0.7);
+      const b64 = dataUrl.split(',')[1];
+      if (b64) {
+        ws.send(JSON.stringify({ type: 'image', data: b64 }));
+        frameCount++;
+        console.log(`[Screen Out] Sent screen frame #${frameCount} (${width}x${height}, ${b64.length} chars)`);
+      }
+    }
+
+    async function startSession() {
+      clearError();
+      audioChunkCount = 0;
+      frameCount = 0;
+      try {
+        // 1. Microphone capture
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        });
+        console.log("[Mic] Microphone stream started successfully.");
+
+        // 2. Window capture
+        screenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: {
+            displaySurface: 'window'
+          },
+          audio: false
+        });
+
+        const screenTrack = screenStream.getVideoTracks()[0];
+        screenTrack.onended = () => {
+          stopSession();
+        };
+
+        // 3. UI activation
+        screenVideo.srcObject = screenStream;
+        screenVideo.style.display = 'block';
+        placeholder.style.display = 'none';
+        transcriptBox.style.display = 'block';
+        transcriptText.textContent = "Connecting to ScreenFix voice engineer...";
+
+        startBtn.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
+        setBadge('connecting', 'Connecting to Gemini Live...');
+
+        // 4. Connect WebSocket bridge to /ws/live
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(`${protocol}//${window.location.host}/ws/live`);
+
+        ws.onopen = () => {
+          setBadge('active', 'AI is watching this window');
+          transcriptText.textContent = "ScreenFix is listening. Describe the issue or show your screen.";
+
+          // Start audio recording and streaming (16kHz PCM)
+          audioInContext = new (window.AudioContext || window.webkitAudioContext)();
+          console.log("[Mic] AudioContext initialized. Hardware sample rate:", audioInContext.sampleRate);
+
+          micSource = audioInContext.createMediaStreamSource(micStream);
+          audioProcessor = audioInContext.createScriptProcessor(4096, 1, 1);
+
+          audioProcessor.onaudioprocess = (e) => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            const inputData = e.inputBuffer.getChannelData(0);
+
+            // Compute peak mic loudness
+            let maxVal = 0;
+            for (let i = 0; i < inputData.length; i++) {
+              const abs = Math.abs(inputData[i]);
+              if (abs > maxVal) maxVal = abs;
+            }
+
+            const downsampled = downsampleBuffer(inputData, audioInContext.sampleRate, 16000);
+            const pcm16 = floatTo16BitPCM(downsampled);
+            const b64Pcm = arrayBufferToBase64(pcm16.buffer);
+            ws.send(JSON.stringify({ type: 'audio', data: b64Pcm }));
+
+            audioChunkCount++;
+            if (audioChunkCount % 50 === 0) {
+              console.log(`[Audio Out] Sent ${audioChunkCount} audio chunks to server. Mic loudness (peak): ${maxVal.toFixed(4)}`);
+            }
+          };
+
+          micSource.connect(audioProcessor);
+          const muteGain = audioInContext.createGain();
+          muteGain.gain.value = 0;
+          audioProcessor.connect(muteGain);
+          muteGain.connect(audioInContext.destination);
+
+          // Start screen frame capture (1 frame every 2s)
+          captureAndSendFrame();
+          screenTimer = setInterval(captureAndSendFrame, 2000);
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            console.log("[WS In] Received message from server:", msg.type, msg);
+            if (msg.type === 'audio' && msg.data) {
+              playAudioChunk(msg.data);
+            } else if (msg.type === 'text' && msg.data) {
+              transcriptText.textContent = msg.data;
+            } else if (msg.type === 'interrupted') {
+              handleInterrupted();
+            } else if (msg.type === 'error') {
+              showError(msg.message || "Session error occurred");
+            }
+          } catch (e) {
+            console.error("Error processing websocket message:", e);
+          }
+        };
+
+        ws.onerror = (e) => {
+          console.error("WebSocket error:", e);
+          showError("Connection to backend live endpoint failed.");
+          stopSession();
+        };
+
+        ws.onclose = () => {
+          if (!stopBtn.classList.contains('hidden')) {
+            stopSession();
+          }
+        };
+
+      } catch (err) {
+        console.error("Error starting session:", err);
+        if (err.name === 'NotAllowedError') {
+          showError("Microphone or screen sharing permission was denied.");
+        } else {
+          showError(err.message || "Failed to start session.");
+        }
+        stopSession();
+      }
+    }
+
+    function stopSession() {
+      if (screenTimer) {
+        clearInterval(screenTimer);
+        screenTimer = null;
+      }
+
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+
+      if (micStream) {
+        micStream.getTracks().forEach(track => track.stop());
+        micStream = null;
+      }
+      if (screenStream) {
+        screenStream.getTracks().forEach(track => track.stop());
+        screenStream = null;
+      }
+
+      if (audioProcessor) {
+        audioProcessor.disconnect();
+        audioProcessor = null;
+      }
+      if (micSource) {
+        micSource.disconnect();
+        micSource = null;
+      }
+      if (audioInContext) {
+        audioInContext.close();
+        audioInContext = null;
+      }
+
+      handleInterrupted();
+      if (audioOutContext) {
+        audioOutContext.close();
+        audioOutContext = null;
+      }
+
+      screenVideo.srcObject = null;
+      screenVideo.style.display = 'none';
+      placeholder.style.display = 'flex';
+      transcriptBox.style.display = 'none';
+
+      startBtn.classList.remove('hidden');
+      stopBtn.classList.add('hidden');
+      watchingBadge.classList.add('hidden');
+    }
+
+    startBtn.addEventListener('click', startSession);
+    stopBtn.addEventListener('click', stopSession);
+  </script>
+</body>
+</html>
