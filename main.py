@@ -1,17 +1,20 @@
 """Hello Clinic: FastAPI entry point."""
 
 import html
+import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 from fastapi.responses import HTMLResponse
 
 import db
+import live
 
 load_dotenv()  # optional: a missing .env is fine
+logging.basicConfig(level=logging.INFO)
 
 TEMPLATES = Path(__file__).parent / "templates"
 
@@ -40,7 +43,7 @@ def render(name: str, **values: str) -> HTMLResponse:
 def patient_page():
     if voice_enabled():
         banner = ""
-        button = '<button class="call" disabled>Call the clinic (coming soon)</button>'
+        button = '<button id="callBtn" class="call">Call the clinic · क्लिनिक को कॉल करें</button>'
     else:
         banner = '<div class="banner">Voice is off: GEMINI_API_KEY not set</div>'
         button = '<button class="call" disabled>Voice is off: GEMINI_API_KEY not set</button>'
@@ -72,6 +75,11 @@ def dashboard_page():
         CLINIC=html.escape(db.CLINIC["name"]),
         ROWS="\n".join(rows) or empty,
     )
+
+
+@app.websocket("/ws/call")
+async def ws_call(websocket: WebSocket):
+    await live.handle_call(websocket)
 
 
 @app.get("/health")

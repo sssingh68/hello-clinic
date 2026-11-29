@@ -12,11 +12,20 @@
     main { width: 100%; max-width: 420px; padding: 32px 20px; text-align: center; }
     h1 { font-size: 24px; margin: 0 0 4px; }
     .doctor { color: #4a5c58; margin: 0 0 32px; }
-    .call { width: 100%; padding: 18px; font-size: 18px; border: 0; border-radius: 14px;
-            background: #0f766e; color: #fff; cursor: pointer; }
+    .call, .end { width: 100%; padding: 18px; font-size: 18px; border: 0; border-radius: 14px; color: #fff; cursor: pointer; }
+    .call { background: #0f766e; }
     .call:disabled { background: #9aa8a5; cursor: not-allowed; }
+    .end { background: #b91c1c; margin-top: 14px; }
     .hint { margin-top: 20px; font-size: 14px; color: #4a5c58; line-height: 1.5; }
     .sos { margin-top: 28px; font-size: 14px; color: #9f1239; }
+    .status { font-size: 14px; color: #0f766e; margin-bottom: 12px; }
+    .transcript { text-align: left; background: #fff; border: 1px solid #dde5e3; border-radius: 14px;
+                  padding: 12px; height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .msg { padding: 8px 12px; border-radius: 12px; max-width: 85%; line-height: 1.4; font-size: 15px; }
+    .msg.assistant { background: #e6f4f1; align-self: flex-start; }
+    .msg.patient { background: #eef1ff; align-self: flex-end; }
+    .error { margin-top: 14px; color: #b91c1c; font-size: 14px; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -24,10 +33,157 @@
   <main>
     <h1>{{CLINIC}}</h1>
     <p class="doctor">{{DOCTOR}}</p>
-    {{CALL_BUTTON}}
-    <p class="hint">Speak in Hindi, English or Hinglish to book, reschedule or cancel an appointment.<br>
-      हिंदी, English या Hinglish में बात करें।</p>
+
+    <div id="idleView">
+      {{CALL_BUTTON}}
+      <p class="hint">Speak in Hindi, English or Hinglish to book, reschedule or cancel an appointment.<br>
+        हिंदी, English या Hinglish में बात करें।</p>
+    </div>
+
+    <div id="callView" class="hidden">
+      <div id="status" class="status">Connecting…</div>
+      <div id="transcript" class="transcript"></div>
+      <button id="endBtn" class="end">End call · कॉल खत्म करें</button>
+    </div>
+
+    <div id="error" class="error"></div>
     <p class="sos">Emergency? Call 108 or go to the nearest hospital.</p>
   </main>
+
+  <script>
+    const callBtn = document.getElementById('callBtn');   // absent when voice is off
+    const endBtn = document.getElementById('endBtn');
+    const idleView = document.getElementById('idleView');
+    const callView = document.getElementById('callView');
+    const statusEl = document.getElementById('status');
+    const transcriptEl = document.getElementById('transcript');
+    const errorEl = document.getElementById('error');
+
+    let ws = null, micStream = null, inCtx = null, micSource = null, processor = null;
+    let outCtx = null, playTime = 0, playing = [];
+    let lastRole = null, lastBubble = null;
+
+    // ---- audio helpers (from reference/employee.html) ----
+    function downsample(buf, rate, outRate = 16000) {
+      if (rate === outRate) return buf;
+      const ratio = rate / outRate, out = new Float32Array(Math.round(buf.length / ratio));
+      for (let i = 0; i < out.length; i++) out[i] = buf[Math.round(i * ratio)] || 0;
+      return out;
+    }
+    function toPCM16(f32) {
+      const out = new Int16Array(f32.length);
+      for (let i = 0; i < f32.length; i++) {
+        const s = Math.max(-1, Math.min(1, f32[i]));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return out;
+    }
+    function toBase64(buffer) {
+      let bin = ''; const bytes = new Uint8Array(buffer);
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+    function playChunk(b64) {
+      if (!outCtx) { outCtx = new AudioContext({ sampleRate: 24000 }); playTime = outCtx.currentTime; }
+      if (outCtx.state === 'suspended') outCtx.resume();
+      const bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const pcm = new Int16Array(bytes.buffer);
+      if (!pcm.length) return;
+      const buf = outCtx.createBuffer(1, pcm.length, 24000), ch = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+      const src = outCtx.createBufferSource();
+      src.buffer = buf; src.connect(outCtx.destination);
+      const start = Math.max(outCtx.currentTime, playTime);
+      src.start(start); playTime = start + buf.duration;
+      playing.push(src);
+      src.onended = () => { playing = playing.filter(s => s !== src); };
+    }
+    function stopPlayback() {
+      playing.forEach(s => { try { s.stop(); } catch (e) {} });
+      playing = [];
+      if (outCtx) playTime = outCtx.currentTime;
+    }
+
+    // ---- transcript: append streamed pieces to the current bubble for that speaker ----
+    function addTranscript(role, text) {
+      if (role !== lastRole || !lastBubble) {
+        lastBubble = document.createElement('div');
+        lastBubble.className = 'msg ' + role;
+        transcriptEl.appendChild(lastBubble);
+        lastRole = role;
+      }
+      lastBubble.textContent += text;
+      transcriptEl.scrollTop = transcriptEl.scrollHeight;
+    }
+
+    function showError(m) { errorEl.textContent = m; }
+
+    async function startCall() {
+      showError('');
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+      } catch (e) {
+        showError('Microphone permission is needed for the call. · कॉल के लिए माइक की अनुमति दें।');
+        return;
+      }
+      // Create the output context inside the click so mobile browsers allow playback.
+      outCtx = new AudioContext({ sampleRate: 24000 }); playTime = outCtx.currentTime;
+
+      idleView.classList.add('hidden');
+      callView.classList.remove('hidden');
+      transcriptEl.innerHTML = ''; lastRole = null; lastBubble = null;
+      statusEl.textContent = 'Connecting… · जोड़ रहे हैं…';
+
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws/call`);
+
+      ws.onopen = () => {
+        inCtx = new AudioContext();
+        micSource = inCtx.createMediaStreamSource(micStream);
+        processor = inCtx.createScriptProcessor(4096, 1, 1);
+        processor.onaudioprocess = (e) => {
+          if (!ws || ws.readyState !== WebSocket.OPEN) return;
+          const pcm = toPCM16(downsample(e.inputBuffer.getChannelData(0), inCtx.sampleRate));
+          ws.send(JSON.stringify({ type: 'audio', data: toBase64(pcm.buffer) }));
+        };
+        const mute = inCtx.createGain(); mute.gain.value = 0;
+        micSource.connect(processor); processor.connect(mute); mute.connect(inCtx.destination);
+      };
+
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'status') statusEl.textContent = 'On call · कॉल चालू है';
+        else if (msg.type === 'audio') playChunk(msg.data);
+        else if (msg.type === 'transcript') addTranscript(msg.role, msg.text);
+        else if (msg.type === 'interrupted') stopPlayback();
+        else if (msg.type === 'turn_complete') lastBubble = null;
+        else if (msg.type === 'error') showError(msg.message);
+      };
+      ws.onerror = () => showError('Connection failed. Please try again.');
+      ws.onclose = () => endCall();
+    }
+
+    function endCall() {
+      if (ws) {
+        const w = ws; ws = null;
+        if (w.readyState === WebSocket.OPEN) { try { w.send(JSON.stringify({ type: 'end' })); } catch (e) {} }
+        w.close();
+      }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      if (processor) { processor.disconnect(); processor = null; }
+      if (micSource) { micSource.disconnect(); micSource = null; }
+      if (inCtx) { inCtx.close(); inCtx = null; }
+      stopPlayback();
+      if (outCtx) { outCtx.close(); outCtx = null; }
+      callView.classList.add('hidden');
+      idleView.classList.remove('hidden');
+    }
+
+    if (callBtn) callBtn.addEventListener('click', startCall);
+    endBtn.addEventListener('click', endCall);
+  </script>
 </body>
 </html>
